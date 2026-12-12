@@ -1233,3 +1233,32 @@ punto de partida.
   "publicar" — para otra plataforma (ej. X/Twitter) alcanza con un cliente
   nuevo tipo `instagram.py` y otro paso en el workflow después del push, sin
   tocar cómo se generan las imágenes.
+
+
+## Actualización 2026-12-12 — liquidación de líneas de cuarto, CLV y mantenimiento
+
+Salió de un análisis de consistencia de los 187 picks acumulados (ago–dic 2026).
+
+1. **Líneas asiáticas de cuarto (x.25 / x.75) en totals y spreads.** Antes se
+   liquidaban como ganada/perdida completa. Ahora `settlement.py` reparte la
+   apuesta en las dos líneas vecinas (over 2.25 = mitad over 2.0 + mitad over 2.5)
+   y puede devolver `half_won` (gana la mitad de `cuota-1`) o `half_lost` (pierde
+   media unidad). En los resúmenes (`_aggregate_picks`, dashboard, mensual,
+   Telegram) `won`/`lost` incluyen los medios resultados y `profit_units` usa el
+   P/L parcial; `half_won`/`half_lost` se exponen aparte como informativos. En 9
+   picks ya liquidados el error inflaba el P/L en 6.94u.
+   Para corregir la base existente: `python scripts/recalc_quarter_lines.py`
+   (simulación) y luego `--apply` (hace copia de seguridad; idempotente).
+2. **CLV: nunca capturar después del arranque.** `capture_closing_snapshots` solo
+   considera picks cuyo partido AÚN NO empezó y, mientras no empiece, refresca la
+   cuota en cada corrida (la última antes del pitazo queda como "cierre"). Antes,
+   un pick sin captura previa se capturaba en la corrida siguiente con cuotas en
+   vivo (29 de 138 capturas, valores como 18.00 o 1.03). `daily.clv_window_hours`
+   sube de 3 a 6 para tolerar corridas de GitHub Actions retrasadas o saltadas.
+   Para limpiar las capturas inválidas ya guardadas:
+   `python scripts/null_invalid_clv.py` (simulación) / `--apply`.
+3. **Picks expirados sin resultado.** Cada intento fallido de liquidar ahora deja
+   en el log el `status` y el marcador que devolvió la API, para saber por qué no
+   liquidó. Para cerrar a mano un pick expirado con un marcador verificado:
+   `python scripts/settle_manual.py --list`, luego
+   `python scripts/settle_manual.py 7=1-3 --apply` (usa la misma lógica del bot).

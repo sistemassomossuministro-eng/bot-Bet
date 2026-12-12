@@ -519,6 +519,8 @@ def result_badge(result: str) -> tuple:
         "won": (BADGE_WON, "GANADA"),
         "lost": (BADGE_LOST, "PERDIDA"),
         "push": (BADGE_PUSH, "ANULADA"),
+        "half_won": (BADGE_WON, "MEDIO GANADA"),
+        "half_lost": (BADGE_LOST, "MEDIO PERDIDA"),
         "pending": (BADGE_PENDING, "PENDIENTE"),
         "unsupported": (BADGE_PENDING, "S/D"),
         "unsettled_expired": (BADGE_PUSH, "S/D"),

@@ -602,6 +602,16 @@ def settle_pending_daily_picks(cfg: AppConfig, provider: OddsProvider, storage: 
             newly_settled.append(storage.get_daily_pick(row["id"]))
             continue
 
+        # Diagnóstico (dic-2026): 24 picks expiraron sin resultado y los logs no
+        # decían por qué (¿estado distinto de 'settled'? ¿marcador ausente? ¿404?).
+        # Ahora cada intento fallido deja constancia de lo que devolvió la API.
+        if result_data is not None:
+            logger.info(
+                "Pick #%s (%s) sin liquidar: la API devolvió status=%r, marcador=%s-%s",
+                row["id"], row["event_label"], result_data.status,
+                result_data.home_score, result_data.away_score,
+            )
+
         # Aún no hay resultado (o falló la consulta). Si lleva demasiados días
         # pendiente (partido aplazado/cancelado, el proveedor nunca publicó el
         # marcador, o el evento ya no existe en el proveedor), se marca para

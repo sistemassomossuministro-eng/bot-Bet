@@ -226,7 +226,7 @@ class TelegramAlerter:
             )
         from ..clv import clv_pct  # import local: evita import circular a nivel de módulo
 
-        icon = {"won": "✅", "lost": "❌", "push": "➖"}
+        icon = {"won": "✅", "lost": "❌", "push": "➖", "half_won": "✅½", "half_lost": "❌½"}
         lines = [f"📊 <b>Resultados del {pick_date_str}</b>\n"]
         for row in settled_rows:
             mark = icon.get(row["result"], "•")

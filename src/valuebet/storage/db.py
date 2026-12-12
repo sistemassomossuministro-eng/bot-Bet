@@ -344,7 +344,10 @@ class Storage:
         home_score: Optional[int] = None,
         away_score: Optional[int] = None,
     ) -> None:
-        if result not in ("won", "lost", "push", "unsupported", "unsettled_expired", "pending"):
+        if result not in (
+            "won", "lost", "push", "half_won", "half_lost",
+            "unsupported", "unsettled_expired", "pending",
+        ):
             raise ValueError(f"Resultado de pick diario inválido: {result}")
         with self._conn() as conn:
             conn.execute(
@@ -370,6 +373,28 @@ class Storage:
                 (deadline_iso,),
             ).fetchall()
 
+    def list_picks_in_closing_window(self, now_iso: str, deadline_iso: str):
+        """Picks pendientes cuyo partido AÚN NO ha arrancado (commence_time > now)
+        y arranca antes de `deadline_iso`, tengan o no ya una cuota capturada.
+
+        A diferencia de list_picks_needing_closing_snapshot() (que ignoraba
+        el límite inferior y solo tomaba picks sin cuota), esta lista sirve para
+        que cada corrida del job de CLV REFRESQUE la cuota mientras el partido
+        no arranca: la última captura antes del pitazo es la mejor
+        aproximación a la cuota de cierre. El límite inferior es clave: después
+        del pitazo la API devuelve cuotas en vivo (o nada), no de cierre —
+        bug real encontrado en dic-2026 (29 de 138 capturas eran posteriores
+        al arranque y daban "cuotas de cierre" absurdas como 18.00 o 1.03)."""
+        with self._conn() as conn:
+            return conn.execute(
+                """
+                SELECT * FROM daily_picks
+                WHERE result = 'pending' AND commence_time > ? AND commence_time <= ?
+                ORDER BY commence_time
+                """,
+                (now_iso, deadline_iso),
+            ).fetchall()
+
     def set_closing_odds(self, pick_id: int, closing_odds: float, captured_at: str) -> None:
         with self._conn() as conn:
             conn.execute(
@@ -383,8 +408,8 @@ class Storage:
                 """
                 SELECT
                     COUNT(*) AS total,
-                    COUNT(*) FILTER (WHERE result='won') AS won,
-                    COUNT(*) FILTER (WHERE result='lost') AS lost,
+                    COUNT(*) FILTER (WHERE result IN ('won','half_won')) AS won,
+                    COUNT(*) FILTER (WHERE result IN ('lost','half_lost')) AS lost,
                     COUNT(*) FILTER (WHERE result='push') AS push,
                     COUNT(*) FILTER (WHERE result='pending') AS pending,
                     COALESCE(AVG(ev_pct), 0) AS avg_ev_pct
@@ -411,7 +436,8 @@ class Storage:
 
         La 'rentabilidad' se calcula con un supuesto de STAKE PLANO: se asume
         que cada pick arriesga 1 unidad. Si ganó, la ganancia es (cuota - 1)
-        unidades; si perdió, la pérdida es 1 unidad; un push no gana ni pierde.
+        unidades; si perdió, la pérdida es 1 unidad; un push no gana ni pierde. En líneas asiáticas de cuarto, "medio ganado" gana
+        la mitad de (cuota - 1) y "medio perdido" pierde media unidad.
         Esto es lo estándar en reportes de tipsters/pronosticadores cuando no
         hay un stake real registrado (el stake real de lo que apostaste de
         verdad se lleva aparte, en la tabla value_bets vía la CLI) — no es tu
@@ -422,15 +448,19 @@ class Storage:
             f"""
             SELECT
                 COUNT(*) AS total,
-                COUNT(*) FILTER (WHERE result='won') AS won,
-                COUNT(*) FILTER (WHERE result='lost') AS lost,
+                COUNT(*) FILTER (WHERE result IN ('won','half_won')) AS won,
+                COUNT(*) FILTER (WHERE result IN ('lost','half_lost')) AS lost,
+                COUNT(*) FILTER (WHERE result='half_won') AS half_won,
+                COUNT(*) FILTER (WHERE result='half_lost') AS half_lost,
                 COUNT(*) FILTER (WHERE result='push') AS push,
                 COUNT(*) FILTER (WHERE result='pending') AS pending,
-                COUNT(*) FILTER (WHERE result NOT IN ('won','lost','push')) AS other,
+                COUNT(*) FILTER (WHERE result NOT IN ('won','lost','push','half_won','half_lost')) AS other,
                 COALESCE(AVG(ev_pct), 0) AS avg_ev_pct,
                 COALESCE(SUM(CASE
                     WHEN result='won' THEN offered_odds - 1
+                    WHEN result='half_won' THEN (offered_odds - 1) / 2.0
                     WHEN result='lost' THEN -1
+                    WHEN result='half_lost' THEN -0.5
                     ELSE 0
                 END), 0) AS profit_units,
                 COUNT(*) FILTER (WHERE closing_odds IS NOT NULL) AS clv_sample_size,
@@ -449,8 +479,14 @@ class Storage:
         clv_positive_rate = (row["clv_positive_count"] / clv_sample_size * 100) if clv_sample_size else None
         return {
             "total": row["total"] or 0,
+            # 'won'/'lost' incluyen los medios resultados de líneas asiáticas de
+            # cuarto (half_won cuenta como ganado, half_lost como perdido, cada
+            # uno con su P/L parcial en profit_units). half_won/half_lost son
+            # un subconjunto informativo de esos totales.
             "won": row["won"] or 0,
             "lost": row["lost"] or 0,
+            "half_won": row["half_won"] or 0,
+            "half_lost": row["half_lost"] or 0,
             "push": row["push"] or 0,
             # Picks todavía sin liquidar (result='pending') — subconjunto de
             # 'other' de abajo (que además incluye 'unsupported'/
@@ -496,7 +532,9 @@ class Storage:
                 SELECT pick_date,
                        COALESCE(SUM(CASE
                            WHEN result='won' THEN offered_odds - 1
+                           WHEN result='half_won' THEN (offered_odds - 1) / 2.0
                            WHEN result='lost' THEN -1
+                           WHEN result='half_lost' THEN -0.5
                            ELSE 0
                        END), 0) AS day_profit
                 FROM daily_picks

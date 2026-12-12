@@ -182,7 +182,7 @@ class DailyConfig:
     settlement_max_age_days: int = 5
     lookahead_days: int = 1          # ventana de partidos a evaluar (hoy/mañana próximo), a nivel mundial
     max_events_per_run: int = 400    # tope de partidos por corrida, para no agotar la cuota de la API
-    clv_window_hours: float = 3.0    # ver clv.py: qué tan cerca del arranque de un partido se
+    clv_window_hours: float = 6.0    # ver clv.py: qué tan cerca del arranque de un partido se
                                       # intenta capturar su "cuota de cierre" para medir CLV
 
 
@@ -276,7 +276,7 @@ def load_config(path: str = "config.yaml") -> AppConfig:
         settlement_max_age_days=int(daily_raw.get("settlement_max_age_days", 5)),
         lookahead_days=int(daily_raw.get("lookahead_days", 1)),
         max_events_per_run=int(daily_raw.get("max_events_per_run", 400)),
-        clv_window_hours=float(daily_raw.get("clv_window_hours", 3.0)),
+        clv_window_hours=float(daily_raw.get("clv_window_hours", 6.0)),
     )
 
     tg_raw = raw.get("alerts", {}).get("telegram", {})

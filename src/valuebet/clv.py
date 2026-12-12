@@ -52,7 +52,9 @@ def capture_closing_snapshots(
 ) -> int:
     """Para picks pendientes cuyo partido arranca dentro de `window_hours`,
     intenta capturar la cuota actual del mismo bookmaker+mercado+selección
-    como aproximación a la cuota de cierre. Devuelve cuántos picks se
+    como aproximación a la cuota de cierre (si ya había una captura previa de
+    una corrida anterior, se reemplaza por la más reciente — siempre que el
+    partido no haya arrancado todavía). Devuelve cuántos picks se
     capturaron en esta corrida.
 
     Pensado para correr con más frecuencia que el resumen diario — cada
@@ -63,15 +65,22 @@ def capture_closing_snapshots(
     window_hours = cfg.daily.clv_window_hours if window_hours is None else window_hours
     deadline = (now + timedelta(hours=window_hours)).isoformat()
 
-    rows = storage.list_picks_needing_closing_snapshot(deadline)
+    # Solo partidos que AÚN NO arrancan: pasado el pitazo la API devuelve
+    # cuotas en vivo, no de cierre (ver Storage.list_picks_in_closing_window).
+    # Y se refresca la cuota en cada corrida dentro de la ventana, para que
+    # la última captura antes del arranque sea la que quede guardada.
+    rows = storage.list_picks_in_closing_window(now.isoformat(), deadline)
     if not rows:
+        logger.info("CLV: ningún pick pendiente con partido en las próximas %.1f h.", window_hours)
         return 0
+    logger.info("CLV: %d pick(s) pendiente(s) con partido en las próximas %.1f h.", len(rows), window_hours)
 
     by_event: dict = {}
     for row in rows:
         by_event.setdefault(row["event_id"], []).append(row)
 
     captured = 0
+    missing = 0
     for event_id, picks in by_event.items():
         bookmakers = sorted({p["bookmaker"] for p in picks})
         try:
@@ -96,6 +105,7 @@ def capture_closing_snapshots(
                 if price is not None:
                     break
             if price is None:
+                missing += 1
                 logger.warning(
                     "No se encontró cuota de cierre para el pick #%s (%s · %s · %s en %s) — "
                     "probablemente la casa ya cerró ese mercado antes de esta corrida.",
@@ -105,4 +115,8 @@ def capture_closing_snapshots(
             storage.set_closing_odds(pick["id"], price, now.isoformat())
             captured += 1
 
+    logger.info(
+        "CLV: %d capturada(s), %d sin cuota disponible, de %d pick(s) en ventana.",
+        captured, missing, len(rows),
+    )
     return captured

@@ -1,4 +1,5 @@
 import sqlite3
+import pytest
 import sys
 import tempfile
 from datetime import datetime, timedelta
@@ -281,3 +282,32 @@ def test_daily_profit_series_empty_month_returns_zeros():
     with tempfile.TemporaryDirectory() as tmp:
         storage = Storage(str(Path(tmp) / "test.db"))
         assert storage.daily_profit_series(2026, 9, through_day=4) == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_half_results_count_as_win_loss_with_partial_profit():
+    """half_won gana la mitad de (cuota-1); half_lost pierde media unidad
+    (líneas asiáticas de cuarto, ver settlement.py)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "test.db"))
+        for i, (odds, res) in enumerate([(3.00, "half_won"), (2.00, "half_lost"), (2.00, "won"), (2.00, "lost")]):
+            storage.add_daily_pick("2026-09-10", make_value_bet(event_id=f"e{i}", odds=odds))
+        for row, res in zip(storage.list_picks_for_date("2026-09-10"), ["half_won", "half_lost", "won", "lost"]):
+            storage.settle_daily_pick(row["id"], res, 1, 1)
+
+        summary = storage.monthly_picks_summary(2026, 9)
+        assert summary["won"] == 2 and summary["lost"] == 2  # incluyen los medios
+        assert summary["half_won"] == 1 and summary["half_lost"] == 1
+        assert summary["other"] == 0
+        # +1.0 (mitad de 2.0) - 0.5 + 1.0 - 1.0 = +0.5
+        assert summary["profit_units"] == pytest.approx(0.5)
+        assert storage.daily_profit_series(2026, 9, through_day=10)[-1] == pytest.approx(0.5)
+        assert storage.daily_picks_summary("2026-09-10")["won"] == 2
+
+
+def test_settle_daily_pick_accepts_half_results():
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "test.db"))
+        storage.add_daily_pick("2026-09-10", make_value_bet(event_id="e1"))
+        pid = storage.list_picks_for_date("2026-09-10")[0]["id"]
+        storage.settle_daily_pick(pid, "half_won", 0, 2)
+        assert storage.get_daily_pick(pid)["result"] == "half_won"

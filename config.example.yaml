@@ -263,12 +263,14 @@ daily:
                                   # duplicar picks: `daily.py` sigue liquidando/generando por fecha real de
                                   # cada partido, y `max_events_per_run` (abajo) sigue limitando el total.
   max_events_per_run: 400        # tope de partidos evaluados por corrida — sube esto si tu plan de la API lo permite
-  clv_window_hours: 3.0          # CLV (Closing Line Value): ver clv.py y el README. Qué tan cerca del
-                                  # arranque de un partido se captura su cuota de "cierre" — el workflow
-                                  # clv_snapshot.yml corre cada 3 horas buscando picks pendientes dentro
-                                  # de esta ventana. No necesitas tocar esto salvo que quieras capturas
-                                  # más ajustadas al saque inicial (bajando el número) o más margen de
-                                  # tolerancia si el proveedor a veces cierra el mercado temprano.
+  clv_window_hours: 6.0          # CLV (Closing Line Value): ver clv.py y el README. Cada corrida de
+                                  # clv_snapshot.yml (cada 3 h) mira los picks pendientes cuyo partido
+                                  # arranca dentro de esta ventana y GUARDA/REFRESCA su cuota; la última
+                                  # captura antes del pitazo es la que queda como "cierre". Subió de 3 a 6
+                                  # (dic-2026) porque los crons de GitHub se retrasan o se saltan: con 3 h
+                                  # y corridas cada 3 h, una sola corrida perdida dejaba el pick sin
+                                  # cierre. NUNCA se captura después de que el partido arranca (la API
+                                  # devuelve cuotas en vivo, no de cierre).
 
 secondary_signals:
   # Señales adicionales, EXTERNAS al proveedor de cuotas — se consultan solo

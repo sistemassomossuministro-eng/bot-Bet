@@ -187,3 +187,57 @@ def test_capture_closing_snapshots_uses_cfg_window_when_not_overridden():
         captured = capture_closing_snapshots(cfg, provider, storage, now=now)  # sin window_hours explícito
 
         assert captured == 1
+
+
+def test_capture_skips_picks_whose_match_already_started():
+    """Bug real (dic-2026): sin límite inferior, un partido que ya arrancó y no
+    tenía cuota capturada se 'capturaba' en la corrida siguiente con cuotas EN
+    VIVO (ej. 18.00 o 1.03), contaminando el CLV. Pasado el pitazo no se captura."""
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "t.db"))
+        now = datetime(2026, 8, 23, 12, 0, 0)
+        started = make_vb("evt-started", commence_time=now - timedelta(minutes=25), odds=2.10)
+        storage.add_daily_pick("2026-08-23", started)
+
+        provider = FakeProvider({"evt-started": {"Betplay": {"home": 9.50}}})
+        captured = capture_closing_snapshots(_cfg(), provider, storage, now=now)
+
+        assert captured == 0
+        assert provider.calls == []
+        assert storage.list_picks_for_date("2026-08-23")[0]["closing_odds"] is None
+
+
+def test_capture_refreshes_previous_capture_while_match_not_started():
+    """La última captura antes del arranque debe ganar (está más cerca del cierre)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "t.db"))
+        kickoff = datetime(2026, 8, 23, 15, 0, 0)
+        storage.add_daily_pick("2026-08-23", make_vb("evt1", commence_time=kickoff, odds=2.10))
+        cfg = _cfg(clv_window_hours=6.0)
+
+        capture_closing_snapshots(cfg, FakeProvider({"evt1": {"Betplay": {"home": 2.00}}}), storage,
+                                  now=kickoff - timedelta(hours=5))
+        assert storage.list_picks_for_date("2026-08-23")[0]["closing_odds"] == 2.00
+
+        capture_closing_snapshots(cfg, FakeProvider({"evt1": {"Betplay": {"home": 1.80}}}), storage,
+                                  now=kickoff - timedelta(hours=1))
+        assert storage.list_picks_for_date("2026-08-23")[0]["closing_odds"] == 1.80
+
+        # Ya arrancado: no se vuelve a tocar, aunque la API devuelva otra cosa (en vivo).
+        capture_closing_snapshots(cfg, FakeProvider({"evt1": {"Betplay": {"home": 7.00}}}), storage,
+                                  now=kickoff + timedelta(minutes=30))
+        assert storage.list_picks_for_date("2026-08-23")[0]["closing_odds"] == 1.80
+
+
+def test_capture_keeps_previous_value_when_market_disappears_before_kickoff():
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "t.db"))
+        kickoff = datetime(2026, 8, 23, 15, 0, 0)
+        storage.add_daily_pick("2026-08-23", make_vb("evt1", commence_time=kickoff, odds=2.10))
+        cfg = _cfg(clv_window_hours=6.0)
+        capture_closing_snapshots(cfg, FakeProvider({"evt1": {"Betplay": {"home": 1.90}}}), storage,
+                                  now=kickoff - timedelta(hours=4))
+        # Betplay ya retiró la selección: no borra lo capturado.
+        capture_closing_snapshots(cfg, FakeProvider({"evt1": {"Betplay": {"away": 3.0}}}), storage,
+                                  now=kickoff - timedelta(hours=1))
+        assert storage.list_picks_for_date("2026-08-23")[0]["closing_odds"] == 1.90
