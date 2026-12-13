@@ -153,8 +153,10 @@ odds_provider:
       - "international-concacaf-nations-league-league-c-group-c"
       - "chile-primera-division"                  # Ampliación sep-2026: más ligas top de Sudamérica, mismo
       - "ecuador-serie-a-championship-round"       # criterio que Argentina/Brasil/Colombia ya cubiertos.
-      - "ecuador-serie-a-qualifying-round"         # 🐛 CORREGIDO (oct-2026): el slug "ecuador-serie-a" dejó
-      - "ecuador-serie-a-relegation-round"         # de existir — la API ahora parte la Serie A de Ecuador en
+      # 🤖 auto-actualizado 2026-12-13 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-qualifying-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "ecuador-serie-a-championship-round"         # 🐛 CORREGIDO (oct-2026): el slug "ecuador-serie-a" dejó
+      # 🤖 auto-actualizado 2026-12-13 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-relegation-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "ecuador-serie-a-championship-round"         # de existir — la API ahora parte la Serie A de Ecuador en
                                                     # sus fases (alerta del chequeo semanal 2026-10-04,
                                                     # verificada contra GET /leagues?sport=football real:
                                                     # championship-round 21 eventos, qualifying-round 8,
