@@ -2,7 +2,8 @@
 cuyo partido está por arrancar (ver clv.py para el porqué existe esta corrida
 aparte del resumen diario). No coloca apuestas, no genera picks nuevos, no
 manda mensajes — solo actualiza data/valuebet.db con la cuota de cierre
-capturada, para que el resumen mensual pueda calcular CLV.
+capturada (para el CLV) y con el marcador final de partidos ya terminados
+(para que el job diario pueda liquidar aunque la API retire el evento).
 
 Uso:
     python -m valuebet.capture_clv_job --config config.yaml
@@ -15,6 +16,7 @@ import logging
 from .clv import capture_closing_snapshots
 from .config import load_config, setup_logging
 from .odds_provider import build_provider
+from .scores import capture_final_scores
 from .storage.db import Storage
 
 logger = logging.getLogger(__name__)
@@ -39,6 +41,14 @@ def main() -> None:
 
     captured = capture_closing_snapshots(cfg, provider, storage)
     logger.info("Cuotas de cierre capturadas en esta corrida: %d", captured)
+
+    # Además, guarda el marcador de partidos ya terminados (sin liquidar) antes de
+    # que odds-api.io los retire — ver scores.py. Un fallo aquí nunca debe
+    # tumbar la captura de CLV de arriba (ya hecha).
+    try:
+        capture_final_scores(provider, storage)
+    except Exception:
+        logger.exception("Fallo al guardar marcadores finales (no afecta al CLV ya capturado)")
 
 
 if __name__ == "__main__":

@@ -921,3 +921,31 @@ def test_generate_daily_picks_warns_if_pinnacle_enabled_but_no_football_events_c
         "Event.sport == 'football'" in record.message or "no puede emparejar" in record.message
         for record in caplog.records
     )
+
+
+# --- Marcador guardado antes de que la API retire el evento (dic-2026) ---
+
+def test_settle_uses_stored_score_when_provider_no_longer_has_event():
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "t.db"))
+        yesterday = (datetime.utcnow() - timedelta(days=1)).date().isoformat()
+        storage.add_daily_pick(yesterday, make_vb("evtS", 5.0, "home"))
+        storage.set_pick_final_score(1, 2, 0)
+
+        settled = settle_pending_daily_picks(_cfg(), _ProviderThatAlwaysFailsResult(), storage, today=datetime.utcnow().date())
+
+        assert [r["result"] for r in settled] == ["won"]
+        row = storage.get_daily_pick(1)
+        assert (row["home_score"], row["away_score"]) == (2, 0)
+
+
+def test_settle_prefers_api_result_over_stored_score():
+    with tempfile.TemporaryDirectory() as tmp:
+        storage = Storage(str(Path(tmp) / "t.db"))
+        yesterday = (datetime.utcnow() - timedelta(days=1)).date().isoformat()
+        storage.add_daily_pick(yesterday, make_vb("evtT", 5.0, "home"))
+        storage.set_pick_final_score(1, 2, 0)  # guardado (viejo)
+        provider = FakeProvider({"evtT": EventResult("evtT", "settled", 0, 1)})  # la API corrige: pierde
+
+        settled = settle_pending_daily_picks(_cfg(), provider, storage, today=datetime.utcnow().date())
+        assert [r["result"] for r in settled] == ["lost"]

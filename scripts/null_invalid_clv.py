@@ -57,7 +57,7 @@ def main() -> int:
         print("(Simulación: no se cambió nada. Usa --apply para aplicar.)")
         return 0
     conn.close()
-    backup = db.with_name(f"{db.stem}.backup-{datetime.now():%Y%m%d-%H%M%S}{db.suffix}")
+    backup = db.with_name(f"{db.stem}.backup-{datetime.now():%Y%m%d-%H%M%S-%f}{db.suffix}")
     shutil.copy2(db, backup)
     print(f"Copia de seguridad: {backup}")
     conn = sqlite3.connect(db)

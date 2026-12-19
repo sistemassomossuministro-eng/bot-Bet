@@ -62,3 +62,25 @@ def test_settle_manual_uses_bot_settlement_logic(monkeypatch):
         monkeypatch.setattr(sys, "argv", ["x", "--db", str(db), "2=0-0", "--apply"])
         assert settle_manual.main() == 1
         assert sqlite3.connect(db).execute("select result from daily_picks where id=2").fetchone()[0] == "won"
+
+
+def test_resumen_por_referencia_runs_read_only(capsys):
+    import sys, tempfile
+    from datetime import datetime, timedelta
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import resumen_por_referencia as rr
+    from valuebet.storage.db import Storage
+    from tests.test_clv import make_vb
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = str(Path(tmp) / "t.db")
+        st = Storage(path)
+        for i, (ref, res) in enumerate([(["Pinnacle"], "won"), (["Pinnacle"], "lost"), (["Unibet"], "won")]):
+            vb = make_vb(f"e{i}", datetime.utcnow() + timedelta(hours=5), odds=2.0)
+            vb.reference_bookmakers = ref
+            pid = st.add_daily_pick("2026-12-20", vb)
+            st.settle_daily_pick(pid, res, 1, 0)
+        assert rr.main(["x", path]) == 0
+        out = capsys.readouterr().out
+        assert "Pinnacle" in out and "Unibet" in out

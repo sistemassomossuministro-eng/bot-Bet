@@ -1262,3 +1262,20 @@ Salió de un análisis de consistencia de los 187 picks acumulados (ago–dic 20
    liquidó. Para cerrar a mano un pick expirado con un marcador verificado:
    `python scripts/settle_manual.py --list`, luego
    `python scripts/settle_manual.py 7=1-3 --apply` (usa la misma lógica del bot).
+
+## Actualización 2026-12-20 — marcador guardado antes de que la API retire el evento
+
+**Problema:** odds-api.io retira algunos partidos ya jugados (`GET /events/{id}` → 404 "Event not found") antes de que el job diario los liquide. 26 de 199 picks (13%) terminaron `unsettled_expired` sin resultado.
+
+**Cambio:** el job de CLV (`capture_clv_job.py`, cada 3 h) ahora también llama a `scores.capture_final_scores()`: para los picks `pending` sin marcador cuyo partido empezó hace entre 2,5 y 48 h, consulta el resultado (1 request por evento) y guarda `home_score`/`away_score` **sin liquidar** (`result` sigue `pending`). El job diario (`settle_pending_daily_picks`) usa ese marcador si la API ya no devuelve el evento; si la API sí responde, manda el resultado de la API. La liquidación, los mensajes y el dashboard no cambian.
+
+- Solo código Python: no hay que editar workflows.
+- Un fallo de esta parte nunca afecta la captura de CLV.
+- Cómo evaluarlo: en los logs del job de CLV buscar `Marcadores:`; con el tiempo, los picks nuevos con `unsettled_expired` deberían bajar a ~0.
+- No se sabe cuánto tarda odds-api.io en retirar un evento: si lo retira antes de 2,5 h, esto no lo salva.
+
+### Mismo día — referencia por pick y backups
+
+- **`daily_picks.reference_bookmakers`** (nueva columna, se crea sola en la primera corrida): guarda qué libro(s) de referencia (Pinnacle, Unibet…) se usaron para quitar el margen de cada pick nuevo. Los picks anteriores quedan en NULL (ese dato no se guardaba). Sirve para comparar el rendimiento Pinnacle vs Unibet cuando haya suficientes picks.
+- **`scripts/resumen_por_referencia.py`**: solo lee `data/valuebet.db` y muestra picks, ROI, EV promedio y acierto esperado por referencia. `python scripts/resumen_por_referencia.py`.
+- **Backups de los scripts de mantenimiento**: el nombre ahora incluye microsegundos (`valuebet.backup-AAAAMMDD-HHMMSS-ffffff.db`), así dos scripts ejecutados en el mismo segundo ya no se pisan el respaldo.

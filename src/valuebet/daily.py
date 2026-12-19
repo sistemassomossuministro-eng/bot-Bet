@@ -591,13 +591,24 @@ def settle_pending_daily_picks(cfg: AppConfig, provider: OddsProvider, storage: 
         except Exception:
             logger.exception("Fallo al consultar resultado del evento %s", row["event_id"])
 
+        # Marcador guardado antes por scores.capture_final_scores() (job de CLV,
+        # cada 3 h): odds-api.io retira algunos eventos terminados (404 'Event
+        # not found'), así que si la API ya no lo tiene se usa el guardado.
+        final_scores = None
         if result_data is not None and result_data.is_settled:
+            final_scores = (result_data.home_score, result_data.away_score)
+        elif row["home_score"] is not None and row["away_score"] is not None:
+            final_scores = (row["home_score"], row["away_score"])
+            logger.info(
+                "Pick #%s: la API no devolvió resultado final; se usa el marcador guardado %s-%s",
+                row["id"], final_scores[0], final_scores[1],
+            )
+
+        if final_scores is not None:
             outcome, detail = settle_selection(
-                row["market_key"], row["selection"], result_data.home_score, result_data.away_score
+                row["market_key"], row["selection"], final_scores[0], final_scores[1]
             )
-            storage.settle_daily_pick(
-                row["id"], outcome, result_data.home_score, result_data.away_score
-            )
+            storage.settle_daily_pick(row["id"], outcome, final_scores[0], final_scores[1])
             logger.info("Pick #%s liquidado: %s (%s)", row["id"], outcome, detail)
             newly_settled.append(storage.get_daily_pick(row["id"]))
             continue

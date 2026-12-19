@@ -97,7 +97,7 @@ def main() -> int:
         print("\n(Simulación: no se cambió nada. Usa --apply para aplicar.)")
         return 0
 
-    backup = db_path.with_name(f"{db_path.stem}.backup-{datetime.now():%Y%m%d-%H%M%S}{db_path.suffix}")
+    backup = db_path.with_name(f"{db_path.stem}.backup-{datetime.now():%Y%m%d-%H%M%S-%f}{db_path.suffix}")
     conn.close()
     shutil.copy2(db_path, backup)
     print(f"\nCopia de seguridad: {backup}")

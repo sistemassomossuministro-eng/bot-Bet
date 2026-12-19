@@ -84,6 +84,11 @@ CREATE TABLE IF NOT EXISTS daily_picks (
     -- (ej. si el mercado ya cerró para cuando corrió esa captura).
     closing_odds REAL,
     closing_captured_at TEXT,
+    -- Libro(s) de referencia que se usaron para quitar el margen de ESTE pick
+    -- (ej. "Pinnacle" o "Unibet"), separados por coma. NULL en los picks
+    -- anteriores a 2026-12-20: ese dato no se guardaba. Permite comparar el
+    -- rendimiento según la referencia (ver scripts/resumen_por_referencia.py).
+    reference_bookmakers TEXT,
     UNIQUE(pick_date, event_id, market_key, selection, bookmaker)
 );
 """
@@ -112,6 +117,7 @@ class Storage:
             ("daily_picks", "away_team", "TEXT NOT NULL DEFAULT ''"),
             ("daily_picks", "closing_odds", "REAL"),
             ("daily_picks", "closing_captured_at", "TEXT"),
+            ("daily_picks", "reference_bookmakers", "TEXT"),
         ]:
             existing_cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
             if column not in existing_cols:
@@ -279,8 +285,9 @@ class Storage:
                 """
                 INSERT OR IGNORE INTO daily_picks
                     (pick_date, event_id, event_label, home_team, away_team, commence_time, market_key, selection,
-                     bookmaker, offered_odds, fair_probability, ev_pct, result, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+                     bookmaker, offered_odds, fair_probability, ev_pct, result, created_at,
+                     reference_bookmakers)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
                 """,
                 (
                     pick_date,
@@ -296,6 +303,7 @@ class Storage:
                     vb.fair_probability,
                     vb.ev_pct,
                     now,
+                    ",".join(vb.reference_bookmakers) if vb.reference_bookmakers else None,
                 ),
             )
             return cur.lastrowid if cur.rowcount > 0 else None
@@ -357,6 +365,32 @@ class Storage:
                 WHERE id=?
                 """,
                 (result, home_score, away_score, datetime.utcnow().isoformat(), pick_id),
+            )
+
+    def list_picks_awaiting_score(self, oldest_commence_iso: str, newest_commence_iso: str):
+        """Picks todavía 'pending' y SIN marcador guardado cuyo partido arrancó
+        entre `oldest_commence_iso` y `newest_commence_iso`. Los usa
+        capture_final_scores() (ver scores.py) para guardar el marcador poco
+        después del partido, antes de que odds-api.io lo retire."""
+        with self._conn() as conn:
+            return conn.execute(
+                """
+                SELECT * FROM daily_picks
+                WHERE result = 'pending' AND home_score IS NULL AND away_score IS NULL
+                  AND commence_time >= ? AND commence_time <= ?
+                ORDER BY commence_time
+                """,
+                (oldest_commence_iso, newest_commence_iso),
+            ).fetchall()
+
+    def set_pick_final_score(self, pick_id: int, home_score: int, away_score: int) -> None:
+        """Guarda el marcador final SIN liquidar el pick (result sigue 'pending'):
+        la liquidación y el mensaje de "resultados de ayer" siguen siendo del
+        job diario, que usa este marcador si la API ya no tiene el evento."""
+        with self._conn() as conn:
+            conn.execute(
+                "UPDATE daily_picks SET home_score=?, away_score=? WHERE id=? AND result='pending'",
+                (home_score, away_score, pick_id),
             )
 
     def list_picks_needing_closing_snapshot(self, deadline_iso: str):

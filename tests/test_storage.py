@@ -311,3 +311,30 @@ def test_settle_daily_pick_accepts_half_results():
         pid = storage.list_picks_for_date("2026-09-10")[0]["id"]
         storage.settle_daily_pick(pid, "half_won", 0, 2)
         assert storage.get_daily_pick(pid)["result"] == "half_won"
+
+
+def test_daily_pick_stores_reference_bookmakers_and_migrates_old_db():
+    import sqlite3, tempfile
+    from datetime import datetime, timedelta
+    from pathlib import Path
+    from valuebet.storage.db import Storage
+    from tests.test_clv import make_vb
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = str(Path(tmp) / "t.db")
+        st = Storage(path)
+        vb = make_vb("e1", datetime.utcnow() + timedelta(hours=5))
+        vb.reference_bookmakers = ["Pinnacle", "Unibet"]
+        pid = st.add_daily_pick("2026-12-20", vb)
+        assert st.get_daily_pick(pid)["reference_bookmakers"] == "Pinnacle,Unibet"
+
+        vb2 = make_vb("e2", datetime.utcnow() + timedelta(hours=5))
+        vb2.reference_bookmakers = []
+        assert st.get_daily_pick(st.add_daily_pick("2026-12-20", vb2))["reference_bookmakers"] is None
+
+        # BD anterior sin la columna: se agrega sola y las filas viejas quedan en NULL
+        conn = sqlite3.connect(path)
+        conn.execute("ALTER TABLE daily_picks DROP COLUMN reference_bookmakers")
+        conn.commit(); conn.close()
+        st2 = Storage(path)
+        assert st2.get_daily_pick(pid)["reference_bookmakers"] is None
