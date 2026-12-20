@@ -102,7 +102,8 @@ odds_provider:
                                                     # Championship (el primer pick real de este proyecto
                                                     # fue justamente un partido de USL) — decisión explícita
                                                     # del usuario de acotar a solo MLS.
-      - "mexico-liga-mx-apertura"                 # ⚠️ México — Liga MX. Mismo riesgo que Argentina: se
+      # 🤖 auto-actualizado 2026-12-20 por scripts/check_league_slugs.py: la API renombró este slug (antes "mexico-liga-mx-apertura", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "mexico-liga-mx-clausura"                 # ⚠️ México — Liga MX. Mismo riesgo que Argentina: se
                                                     # juega en Apertura/Clausura y la API parece nombrar el
                                                     # slug por mitad de temporada (confirmado de nuevo en
                                                     # sep-2026: sigue siendo "Apertura" el único con
