@@ -79,14 +79,16 @@ odds_provider:
                                              # "🤖 auto-actualizado <fecha>" arriba de la línea que cambió).
                                              # Si el caso es ambiguo, no se toca nada y llega un aviso por
                                              # Telegram para revisión manual — nunca se adivina un slug.
-      - "colombia-liga-dimayor-finalizacion"   # Colombia — Categoría Primera A (Liga BetPlay Dimayor).
+      # 🤖 auto-actualizado 2026-12-27 por scripts/check_league_slugs.py: la API renombró este slug (antes "colombia-liga-dimayor-finalizacion", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "colombia-liga-dimayor-apertura"   # Colombia — Categoría Primera A (Liga BetPlay Dimayor).
                                                 # OJO: existe también "colombia-torneo-dimayor-clausura"
                                                 # en la respuesta de la API — es la Primera B (segunda
                                                 # división, "Torneo BetPlay Dimayor"), NO la Primera A.
                                                 # Confirmado por nomenclatura oficial de DIMAYOR (Liga =
                                                 # Primera A, Torneo = Primera B) — a propósito NO se
                                                 # incluye acá.
-      - "argentina-primera-lpf-clausura"        # ⚠️ Argentina — Primera División (Liga Profesional de
+      # 🤖 auto-actualizado 2026-12-27 por scripts/check_league_slugs.py: la API renombró este slug (antes "argentina-primera-lpf-clausura", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "argentina-primera-lpf-apertura"        # ⚠️ Argentina — Primera División (Liga Profesional de
                                                  # Fútbol). Se juega en dos mitades por año, Apertura y
                                                  # Clausura, y la API parece exponer un slug distinto para
                                                  # cada una (confirmado de nuevo en sep-2026: sigue siendo
@@ -153,11 +155,14 @@ odds_provider:
       - "international-concacaf-nations-league-league-c-group-b"  # candidatos" — es esperable, no un bug.
       - "international-concacaf-nations-league-league-c-group-c"
       - "chile-primera-division"                  # Ampliación sep-2026: más ligas top de Sudamérica, mismo
-      - "ecuador-serie-a-championship-round"       # criterio que Argentina/Brasil/Colombia ya cubiertos.
+      # 🤖 auto-actualizado 2026-12-27 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-championship-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "ecuador-serie-a"       # criterio que Argentina/Brasil/Colombia ya cubiertos.
       # 🤖 auto-actualizado 2026-12-13 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-qualifying-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
-      - "ecuador-serie-a-championship-round"         # 🐛 CORREGIDO (oct-2026): el slug "ecuador-serie-a" dejó
+      # 🤖 auto-actualizado 2026-12-27 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-championship-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "ecuador-serie-a"         # 🐛 CORREGIDO (oct-2026): el slug "ecuador-serie-a" dejó
       # 🤖 auto-actualizado 2026-12-13 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-relegation-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
-      - "ecuador-serie-a-championship-round"         # de existir — la API ahora parte la Serie A de Ecuador en
+      # 🤖 auto-actualizado 2026-12-27 por scripts/check_league_slugs.py: la API renombró este slug (antes "ecuador-serie-a-championship-round", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "ecuador-serie-a"         # de existir — la API ahora parte la Serie A de Ecuador en
                                                     # sus fases (alerta del chequeo semanal 2026-10-04,
                                                     # verificada contra GET /leagues?sport=football real:
                                                     # championship-round 21 eventos, qualifying-round 8,
@@ -172,7 +177,8 @@ odds_provider:
                                                     # receso entre torneos. Volver a agregarla cuando el
                                                     # chequeo semanal o GET /leagues muestre de nuevo su
                                                     # slug (sin adivinar el nombre).
-      - "paraguay-division-de-honor-clausura"     # ⚠️ Paraguay, Perú, Uruguay y Venezuela SÍ muestran sufijo
+      # 🤖 auto-actualizado 2026-12-27 por scripts/check_league_slugs.py: la API renombró este slug (antes "paraguay-division-de-honor-clausura", ya no existía en GET /leagues?sport=football). Revisa que el comentario original de abajo siga describiendo bien esta liga/fase.
+      - "paraguay-division-de-honor-apertura"     # ⚠️ Paraguay, Perú, Uruguay y Venezuela SÍ muestran sufijo
       - "peru-primera-division-clausura"           # "Clausura" en el slug — mismo riesgo de Argentina/México:
       - "uruguay-primera-division-clausura"        # probablemente cambie a "Apertura" (o desaparezca) cuando
       - "venezuela-primera-division-clausura"      # termine la mitad de temporada vigente. Revisa con
